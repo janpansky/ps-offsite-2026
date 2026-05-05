@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Station 1 — Gesture Lock</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --bg-2: #131a2e;
+    --card: #1b2540;
+    --text: #f5f7fb;
+    --muted: #8b95b5;
+    --accent: #00d4ff;
+    --good: #00e676;
+    --bad: #ff4d6d;
+    --gold: #ffd84d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at 20% 0%, #1f2a4a 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    padding: 20px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  header h1 {
+    font-size: 22px;
+    font-weight: 800;
+  }
+  header .station-badge {
+    background: var(--accent);
+    color: #001;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    margin-right: 12px;
+  }
+  main { max-width: 1200px; margin: 0 auto; padding: 32px; }
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 28px;
+    border: 1px solid rgba(255,255,255,0.06);
+    margin-bottom: 20px;
+  }
+  .briefing { font-size: 15px; line-height: 1.6; color: var(--muted); }
+  .briefing strong { color: var(--text); }
+
+  .setup {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  input, select {
+    background: var(--bg-2);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-family: inherit;
+  }
+  button {
+    background: linear-gradient(135deg, var(--accent), #0099cc);
+    border: none;
+    color: #001;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.secondary {
+    background: var(--card);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text);
+  }
+
+  .game {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 24px;
+  }
+  @media (max-width: 900px) {
+    .game { grid-template-columns: 1fr; }
+  }
+  .video-wrap {
+    position: relative;
+    background: #000;
+    border-radius: 20px;
+    overflow: hidden;
+    aspect-ratio: 4/3;
+  }
+  video, canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  canvas { position: absolute; inset: 0; pointer-events: none; }
+  .video-overlay {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(8px);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: ui-monospace, monospace;
+  }
+  .panel { display: flex; flex-direction: column; gap: 16px; }
+  .target {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 24px;
+    border: 2px solid rgba(255,255,255,0.06);
+    text-align: center;
+    transition: all 0.3s;
+  }
+  .target.match {
+    border-color: var(--good);
+    background: rgba(0,230,118,0.1);
+    transform: scale(1.02);
+  }
+  .target.fail {
+    border-color: var(--bad);
+    background: rgba(255,77,109,0.1);
+    animation: shake 0.4s;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+  .target .label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .target .emoji {
+    font-size: 96px;
+    line-height: 1;
+    margin: 12px 0;
+  }
+  .target .name {
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .progress-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 16px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--good));
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  .sequence {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  .seq-item {
+    flex: 1;
+    aspect-ratio: 1;
+    background: var(--bg-2);
+    border: 2px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    transition: all 0.3s;
+  }
+  .seq-item.done {
+    background: rgba(0,230,118,0.15);
+    border-color: var(--good);
+  }
+  .seq-item.current {
+    border-color: var(--accent);
+    box-shadow: 0 0 16px rgba(0,212,255,0.3);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .stat {
+    background: var(--bg-2);
+    padding: 16px;
+    border-radius: 12px;
+    text-align: center;
+  }
+  .stat .value { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+
+  .result {
+    text-align: center;
+    padding: 32px;
+  }
+  .result h2 { font-size: 32px; margin-bottom: 8px; }
+  .result .score {
+    font-size: 72px;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    margin: 16px 0;
+  }
+  .submit-code {
+    background: var(--bg-2);
+    padding: 16px 24px;
+    border-radius: 12px;
+    font-family: ui-monospace, monospace;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    display: inline-block;
+    margin: 20px 0;
+    border: 2px dashed var(--accent);
+    color: var(--accent);
+  }
+  .hidden { display: none !important; }
+  .loading {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="station-badge">GZ</span>Gesture Lock</h1>
+  <a href="../scoreboard.html" style="color:var(--muted); text-decoration:none; font-size:13px">← Scoreboard</a>
+</header>
+
+<main>
+  <div class="card briefing">
+    <strong>Goal:</strong> Unlock the vault with <strong>6 random gestures</strong> in the correct order — pulled from a pool of 7. One wrong gesture = the entire sequence resets. <strong>Hard time limit: 35 s.</strong> Penalty starts at 7 s, every second after costs 3 points. Each reset costs 8. <em>Tip: one person gestures, the rest direct.</em>
+  </div>
+
+  <div class="card" id="setupCard">
+    <h3 style="margin-bottom: 12px">Get ready</h3>
+    <div class="setup">
+      <label>Team number:
+        <select id="teamSelect">
+          <option value="">—</option>
+        </select>
+      </label>
+      <button id="startBtn" disabled>Start camera</button>
+    </div>
+    <div id="permissionHint" class="briefing" style="margin-top: 12px; font-size: 13px;">
+      Allow camera access in your browser when prompted.
+    </div>
+  </div>
+
+  <div id="gameCard" class="hidden">
+    <div class="game">
+      <div class="video-wrap">
+        <video id="video" playsinline autoplay muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="video-overlay">
+          Detected: <span id="currentGesture">—</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="target" id="targetCard">
+          <div class="label">Show this gesture</div>
+          <div class="emoji" id="targetEmoji">✋</div>
+          <div class="name" id="targetName">Open Palm</div>
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+
+        <div>
+          <div class="label" style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;text-align:center">Sequence</div>
+          <div class="sequence" id="sequence"></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="value" id="timer">00.0</div>
+            <div class="label">Time (s)</div>
+          </div>
+          <div class="stat">
+            <div class="value" id="resets">0</div>
+            <div class="label">Resets</div>
+          </div>
+        </div>
+
+        <button class="secondary" onclick="resetGame()">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultCard" class="card result hidden">
+    <h2>🔓 Vault unlocked!</h2>
+    <p style="color:var(--muted)">Team <strong id="resTeam"></strong> · time <strong id="resTime"></strong> s · resets <strong id="resResets"></strong></p>
+    <div class="score" id="resScore">0</div>
+    <p style="color:var(--muted); font-size: 14px;">Enter this code at the central scoreboard:</p>
+    <div class="submit-code" id="resCode">GZ-?-?</div>
+    <div>
+      <button onclick="resetGame()">Play again</button>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import { GestureRecognizer, FilesetResolver, DrawingUtils } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+
+const STATION_CODE = 'GZ';
+// All 7 gestures MediaPipe Gesture Recognizer supports out of the box
+const GESTURE_POOL = [
+  { id: 'Open_Palm',   emoji: '✋', name: 'Open Palm' },
+  { id: 'Closed_Fist', emoji: '✊', name: 'Fist' },
+  { id: 'Thumb_Up',    emoji: '👍', name: 'Thumbs Up' },
+  { id: 'Thumb_Down',  emoji: '👎', name: 'Thumbs Down' },
+  { id: 'Victory',     emoji: '✌️', name: 'Victory' },
+  { id: 'Pointing_Up', emoji: '☝️', name: 'Point Up' },
+  { id: 'ILoveYou',    emoji: '🤟', name: 'I Love You (ASL)' },
+];
+const SEQUENCE_LENGTH = 6;
+let SEQUENCE = []; // generated per game
+const HOLD_MS = 400; // gesture must be held this long to count — short, snappy
+const TIME_LIMIT_S = 35; // hard timeout for the whole sequence
+
+let recognizer = null;
+let stream = null;
+let running = false;
+let stepIndex = 0;
+let holdStart = 0;
+let lastGesture = null;
+let startTime = 0;
+let resets = 0;
+let teamId = null;
+let lastVideoTime = -1;
+
+// Setup team selector
+const teamSelect = document.getElementById('teamSelect');
+for (let i = 1; i <= 10; i++) {
+  const opt = document.createElement('option');
+  opt.value = i; opt.textContent = `Team ${i}`;
+  teamSelect.appendChild(opt);
+}
+teamSelect.addEventListener('change', () => {
+  document.getElementById('startBtn').disabled = !teamSelect.value;
+});
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+
+function pickRandom(pool, n) {
+  const c = [...pool];
+  for (let i = c.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [c[i], c[j]] = [c[j], c[i]];
+  }
+  return c.slice(0, n);
+}
+
+async function loadRecognizer() {
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('startBtn').textContent = 'Loading AI…';
+  const vision = await FilesetResolver.forVisionTasks(
+    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+  );
+  recognizer = await GestureRecognizer.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
+      delegate: 'GPU',
+    },
+    runningMode: 'VIDEO',
+    numHands: 1,
+  });
+}
+
+async function startGame() {
+  teamId = parseInt(teamSelect.value, 10);
+  document.getElementById('setupCard').classList.add('hidden');
+  document.getElementById('gameCard').classList.remove('hidden');
+
+  if (!recognizer) {
+    try {
+      await loadRecognizer();
+    } catch (e) {
+      alert('Failed to load AI model. Check your internet connection and refresh.');
+      return;
+    }
+  }
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+  } catch (e) {
+    alert('Camera access required. Allow it in your browser settings and refresh.');
+    return;
+  }
+  const video = document.getElementById('video');
+  video.srcObject = stream;
+  await video.play();
+
+  const canvas = document.getElementById('overlay');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  // Mirror video for natural feel
+  video.style.transform = 'scaleX(-1)';
+  canvas.style.transform = 'scaleX(-1)';
+
+  // Pick a random sequence of distinct gestures from the pool
+  SEQUENCE = pickRandom(GESTURE_POOL, SEQUENCE_LENGTH);
+  renderSequence();
+  renderTarget();
+  startTime = performance.now();
+  resets = 0;
+  stepIndex = 0;
+  running = true;
+  loop();
+  tickTimer();
+}
+
+function loop() {
+  if (!running) return;
+  const video = document.getElementById('video');
+  if (video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    const result = recognizer.recognizeForVideo(video, performance.now());
+    drawLandmarks(result);
+    handleGesture(result);
+  }
+  requestAnimationFrame(loop);
+}
+
+function drawLandmarks(result) {
+  const canvas = document.getElementById('overlay');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!result.landmarks) return;
+  const drawingUtils = new DrawingUtils(ctx);
+  for (const landmarks of result.landmarks) {
+    drawingUtils.drawConnectors(landmarks, GestureRecognizer.HAND_CONNECTIONS, { color: '#00d4ff', lineWidth: 3 });
+    drawingUtils.drawLandmarks(landmarks, { color: '#ff00aa', lineWidth: 1, radius: 3 });
+  }
+}
+
+function handleGesture(result) {
+  const gesture = (result.gestures && result.gestures[0] && result.gestures[0][0]) || null;
+  const name = gesture ? gesture.categoryName : 'None';
+  const conf = gesture ? gesture.score : 0;
+  document.getElementById('currentGesture').textContent = name === 'None' ? '—' : `${name} (${(conf * 100).toFixed(0)}%)`;
+
+  if (!running || stepIndex >= SEQUENCE.length) return;
+
+  const target = SEQUENCE[stepIndex].id;
+  const now = performance.now();
+
+  if (name === target && conf > 0.6) {
+    if (lastGesture !== target) holdStart = now;
+    lastGesture = target;
+    const held = now - holdStart;
+    const pct = Math.min(100, (held / HOLD_MS) * 100);
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('targetCard').classList.add('match');
+    if (held >= HOLD_MS) {
+      advanceStep();
+    }
+  } else {
+    document.getElementById('targetCard').classList.remove('match');
+    document.getElementById('progressFill').style.width = '0%';
+
+    // Wrong gesture (a known one) = reset
+    if (name !== 'None' && name !== target && conf > 0.7 && stepIndex > 0) {
+      // Only count as a real "wrong" if the user is showing a different known gesture
+      if (lastGesture !== name) {
+        // throttle: only reset if it persists briefly
+        if (!handleGesture._wrongStart || handleGesture._wrongName !== name) {
+          handleGesture._wrongStart = now;
+          handleGesture._wrongName = name;
+        } else if (now - handleGesture._wrongStart > 500) {
+          triggerReset();
+          handleGesture._wrongStart = 0;
+        }
+      }
+    } else {
+      handleGesture._wrongStart = 0;
+    }
+    lastGesture = name;
+  }
+}
+
+function advanceStep() {
+  stepIndex++;
+  holdStart = 0;
+  lastGesture = null;
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('targetCard').classList.remove('match');
+  if (stepIndex >= SEQUENCE.length) {
+    finish();
+  } else {
+    renderSequence();
+    renderTarget();
+  }
+}
+
+function triggerReset() {
+  if (stepIndex === 0) return;
+  resets++;
+  stepIndex = 0;
+  document.getElementById('resets').textContent = resets;
+  const tc = document.getElementById('targetCard');
+  tc.classList.add('fail');
+  setTimeout(() => tc.classList.remove('fail'), 400);
+  renderSequence();
+  renderTarget();
+}
+
+function tickTimer() {
+  if (!running) return;
+  const elapsed = (performance.now() - startTime) / 1000;
+  const el = document.getElementById('timer');
+  el.textContent = elapsed.toFixed(1);
+  // Visual cue when running out of time
+  if (elapsed > TIME_LIMIT_S) {
+    el.style.color = '#ff4d6d';
+    finish(); // hard timeout
+    return;
+  } else if (elapsed > TIME_LIMIT_S * 0.7) {
+    el.style.color = '#ffd84d';
+  } else {
+    el.style.color = '';
+  }
+  requestAnimationFrame(tickTimer);
+}
+
+function renderSequence() {
+  const wrap = document.getElementById('sequence');
+  wrap.innerHTML = SEQUENCE.map((g, i) => {
+    const cls = i < stepIndex ? 'done' : i === stepIndex ? 'current' : '';
+    return `<div class="seq-item ${cls}">${g.emoji}</div>`;
+  }).join('');
+}
+
+function renderTarget() {
+  if (stepIndex >= SEQUENCE.length) return;
+  const g = SEQUENCE[stepIndex];
+  document.getElementById('targetEmoji').textContent = g.emoji;
+  document.getElementById('targetName').textContent = g.name;
+}
+
+function finish() {
+  running = false;
+  stream && stream.getTracks().forEach(t => t.stop());
+  const elapsed = (performance.now() - startTime) / 1000;
+  // Score: 100 baseline, lose 1.5 per second over 8s, lose 5 per reset, floor 10
+  // Score: 100 baseline, lose 3 per second over 7s, lose 8 per reset, hard cutoff at TIME_LIMIT_S
+  const baseLine = 7;
+  let score = 100 - Math.max(0, (elapsed - baseLine)) * 3 - resets * 8;
+  if (elapsed > TIME_LIMIT_S) score = Math.min(score, 20); // exceeded hard limit
+  score = Math.max(10, Math.min(100, Math.round(score)));
+
+  const code = `${STATION_CODE}-${teamId}-${score}`;
+  document.getElementById('gameCard').classList.add('hidden');
+  document.getElementById('resultCard').classList.remove('hidden');
+  document.getElementById('resTeam').textContent = teamId;
+  document.getElementById('resTime').textContent = elapsed.toFixed(1);
+  document.getElementById('resResets').textContent = resets;
+  document.getElementById('resScore').textContent = score;
+  document.getElementById('resCode').textContent = code;
+}
+
+window.resetGame = function() {
+  running = false;
+  stream && stream.getTracks().forEach(t => t.stop());
+  document.getElementById('gameCard').classList.add('hidden');
+  document.getElementById('resultCard').classList.add('hidden');
+  document.getElementById('setupCard').classList.remove('hidden');
+  document.getElementById('startBtn').disabled = !teamSelect.value;
+  document.getElementById('startBtn').textContent = 'Spustit kameru';
+  stepIndex = 0; resets = 0;
+  document.getElementById('resets').textContent = '0';
+  document.getElementById('timer').textContent = '00.0';
+  renderSequence();
+};
+</script>
+</body>
+</html>
