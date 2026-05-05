@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Bojovka — Scoreboard</title>
+<title>PS Offsite 2026 — Scoreboard</title>
 <style>
   :root {
     --bg: #0a0e1a;
@@ -309,7 +309,7 @@
 <body>
 <header>
   <div>
-    <h1>AI Bojovka — Scoreboard</h1>
+    <h1>PS Offsite 2026 — Scoreboard</h1>
     <div class="subtitle" id="subtitle">10 teams, 2 stations, one winner</div>
   </div>
   <div class="controls">
@@ -362,7 +362,7 @@ const STATIONS = {
   GZ: 'Gesture Lock',
   PM: 'CV Pantomime',
 };
-const STORAGE_KEY = 'aiBojovkaScoreboard.v2';
+const STORAGE_KEY = 'psOffsite2026Scoreboard.v1';
 
 let state = loadState();
 
@@ -543,7 +543,7 @@ function exportData() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `bojovka-scores-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
+  a.download = `ps-offsite-scores-${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }

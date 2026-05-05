@@ -1,6 +1,6 @@
-# PS Offsite 2026 — AI Bojovka
+# PS Offsite 2026 — Computer Vision Game
 
-Computer-vision mini-bojovka (treasure hunt) for **10 teams × 4 people**. Two browser-based stations powered by MediaPipe, plus a central scoreboard. No installs, no Python, no backend. Each station = a self-contained HTML page accessed via QR code. Scores are entered manually into the scoreboard.
+A two-station computer-vision team game for **10 teams × 4 people**. Pure browser, no installs, no Python, no backend. Each station is a self-contained HTML page accessed via a QR code; scores are entered manually into a central scoreboard.
 
 ---
 
@@ -15,14 +15,31 @@ Both stations award **0–100 points** and emit a 6-character "submit code" (e.g
 
 ---
 
-## Models and hardware
+## Where are the AI models?
 
-| Station | Model | Source | Approx size | Where it runs |
-|---|---|---|---|---|
-| Gesture Lock | MediaPipe Hand Gesture Recognizer | Google MediaPipe | ~8 MB | Browser, WebAssembly + WebGL |
-| Pantomime | MediaPipe Pose Landmarker (lite) | Google MediaPipe | ~6 MB | Browser, WebAssembly + WebGL |
+**They are not in this repository.** This is intentional — both models are loaded from public CDNs at runtime. The repo only contains the HTML / JavaScript that wires them up.
 
-Both models are pre-trained, off-the-shelf, free to use, and load from public CDNs (jsDelivr + Google Storage). No accounts, no API keys, no GPU servers.
+Two CDN providers do the heavy lifting:
+
+1. **jsDelivr** delivers the MediaPipe runtime library (`@mediapipe/tasks-vision`) — this is the JavaScript bridge to WebAssembly.
+2. **Google Cloud Storage** (`storage.googleapis.com/mediapipe-models/...`) delivers the actual neural-network weights — `.task` files that the MediaPipe runtime loads.
+
+Exact URLs used:
+
+| Asset | URL |
+|---|---|
+| MediaPipe runtime (vision_bundle.mjs) | `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs` |
+| MediaPipe WASM | `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm` |
+| Hand Gesture Recognizer model | `https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task` (~8 MB) |
+| Pose Landmarker (lite) model | `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task` (~6 MB) |
+
+**Why CDN instead of bundling the model files?**
+
+- Model weights (~14 MB total) would bloat the repo every time Google ships a fresh version.
+- The browser caches them after the first load — opening any station a second time skips the download.
+- Google's CDN is faster and more reliable than GitHub Pages or Netlify Drop for binary blobs.
+
+**If you want a fully offline / self-hosted version**, download the two `.task` files and the `vision_bundle.mjs` + `wasm/` directory from the URLs above into the repo (e.g. into a `vendor/` folder), then change the import URLs in `stations/1-gesture-lock.html` and `stations/2-pantomime.html` accordingly. The whole bundle weighs ~16 MB.
 
 ### Hardware requirements per team laptop
 
@@ -38,7 +55,7 @@ Real-world frame rate on a typical 2020+ ThinkPad / MacBook Air with integrated 
 
 ## Format
 
-### Self-paced (recommended)
+### Self-paced
 
 Teams move freely between the two stations. After each one they get a "submit code" they take to the central scoreboard.
 
@@ -64,13 +81,14 @@ Team brings the code to the scoreboard, organizer types it in, scoreboard parses
 Stations need camera access, which Chrome blocks on `file://`. Run a local server:
 
 ```bash
+git clone git@github.com:janpansky/ps-offsite-2026.git
 cd ps-offsite-2026
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 Then open **http://localhost:8765/index.html**.
 
-For mobile / tablet testing on the same WiFi, deploy to **Netlify Drop** (drag & drop the folder onto netlify.com/drop) — `getUserMedia` requires HTTPS for non-localhost URLs.
+For mobile / tablet testing on the same WiFi, deploy to **Netlify Drop** (drag & drop the folder onto netlify.com/drop) — `getUserMedia` requires HTTPS for non-localhost URLs. **GitHub Pages** also works (Settings → Pages → branch `main`, root) and gives you `https://janpansky.github.io/ps-offsite-2026/` for free.
 
 ---
 
